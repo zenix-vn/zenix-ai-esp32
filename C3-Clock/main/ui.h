@@ -61,7 +61,7 @@ typedef struct {
     bool no_auto_home;
 } screen_t;
 
-extern const screen_t SCR_HOME, SCR_APPS, APP_WEATHER, APP_CAL, APP_CLOCK, APP_SETTINGS;
+extern const screen_t SCR_HOME, SCR_PRINTER, SCR_APPS, APP_WEATHER, APP_CAL, APP_CLOCK, APP_LED, APP_PRINTER, APP_SETTINGS;
 
 void ui_go(const screen_t *s, lv_screen_load_anim_t anim);
 void ui_back(void);

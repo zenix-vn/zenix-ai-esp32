@@ -1,4 +1,6 @@
 // Wi-Fi (STA + setup portal), SNTP time, location via ip-api.com, weather via open-meteo.com.
+#include <strings.h>
+#include <sys/time.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -204,6 +206,7 @@ static esp_err_t redirect_get(httpd_req_t *req) {   // captive-portal style redi
 static void start_portal(void) {
     if (s_portal) return;
     s_portal = true;
+    if (s_httpd) { httpd_stop(s_httpd); s_httpd = NULL; }   // drop the printer page server, the portal takes port 80
     wifi_config_t ap = {.ap = {.ssid = AP_SSID, .ssid_len = strlen(AP_SSID), .max_connection = 2,
                                .authmode = WIFI_AUTH_OPEN, .channel = 1}};
     esp_wifi_set_mode(WIFI_MODE_APSTA);
@@ -239,12 +242,49 @@ static void wifi_evt(void *arg, esp_event_base_t base, int32_t id, void *data) {
         g_state.wifi = WIFI_ST_CONNECTED;
         snprintf(g_state.ip, sizeof g_state.ip, IPSTR, IP2STR(&ev->ip_info.ip));
         state_unlock();
+        if (!s_httpd) {   // on the home network: printer settings page at http://<ip>/
+            httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+            cfg.stack_size = 6144;
+            if (httpd_start(&s_httpd, &cfg) == ESP_OK) p3d_register_http(s_httpd);
+        }
     }
 }
 
 /* ---------------- HTTP + tiny JSON helpers ---------------- */
+static void time_sync_cb(struct timeval *tv);
+
+// Fallback clock source for networks that block NTP (UDP 123): the HTTP "Date" header,
+// e.g. "Tue, 08 Dec 2026 08:12:34 GMT". Only used until SNTP succeeds.
+static void set_time_from_http_date(const char *v) {
+    static const char MON[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    char mon[4] = {0};
+    int d, y, h, mi, s;
+    if (sscanf(v, "%*3s, %d %3s %d %d:%d:%d", &d, mon, &y, &h, &mi, &s) != 6) return;
+    const char *m = strstr(MON, mon);
+    if (!m || y < 2024) return;
+    int mo = (m - MON) / 3 + 1;
+    // days from civil (Howard Hinnant)
+    int yy = y - (mo <= 2), era = yy / 400, yoe = yy - era * 400;
+    int doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    int64_t days = (int64_t)era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+    struct timeval tv = {.tv_sec = days * 86400 + h * 3600 + mi * 60 + s};
+    settimeofday(&tv, NULL);
+    ESP_LOGI(TAG, "time from HTTP Date: %s", v);
+    time_sync_cb(&tv);
+}
+
+static esp_err_t http_evt(esp_http_client_event_t *e) {
+    if (e->event_id == HTTP_EVENT_ON_HEADER && !strcasecmp(e->header_key, "Date")) {
+        state_lock();
+        bool synced = g_state.time_synced;
+        state_unlock();
+        if (!synced) set_time_from_http_date(e->header_value);
+    }
+    return ESP_OK;
+}
+
 static int http_get(const char *url, char *buf, int cap) {
-    esp_http_client_config_t cfg = {.url = url, .timeout_ms = 8000};
+    esp_http_client_config_t cfg = {.url = url, .timeout_ms = 8000, .event_handler = http_evt};
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
     int total = -1;
     if (esp_http_client_open(c, 0) == ESP_OK) {
@@ -465,7 +505,8 @@ void net_start(void) {
     esp_wifi_set_max_tx_power(44);
     if (!have) start_portal();
 
-    esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+    esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG_MULTIPLE(
+        3, ESP_SNTP_SERVER_LIST("pool.ntp.org", "time.google.com", "time.cloudflare.com"));
     sntp.sync_cb = time_sync_cb;
     esp_netif_sntp_init(&sntp);
 

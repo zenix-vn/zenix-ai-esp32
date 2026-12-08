@@ -6,6 +6,9 @@ Desk clock firmware for a Luat Core-ESP32 (ESP32-C3) board on a 2.4" 320x240 ST7
 - **Home**: large clock, solar + lunar date, current weather, Wi-Fi signal.
 - **Apps**: Weather (now / 24 h / 7 days, UV, AQI, sunrise/sunset), Calendar (Vietnamese lunar calendar,
   day and month views), Clock (analog, stopwatch, timer), Settings (12/24 h, auto-home, rotation, Wi-Fi reset, device info).
+- **LED ring app** (optional 45x WS2812 ring): modes Clock (red = hour, green = minute, blue = second),
+  Rainbow, Breathing, Solid colour, Comet, Night light, Candle; brightness, colour, speed and a sleep timer
+  that fades out over the last minute. The screen shows a live preview of the ring. Current is capped at 400 mA.
 - One-button navigation with BOOT: **press** = next, **hold ~0.6 s** = select, **hold ~1.8 s** = back.
 - Wi-Fi setup portal: join `Zenix-Clock`, open `http://192.168.4.1`, pick a network from the scan list.
 - Weather from [Open-Meteo](https://open-meteo.com) (no API key); location and time zone from ip-api.com.
@@ -19,6 +22,11 @@ Desk clock firmware for a Luat Core-ESP32 (ESP32-C3) board on a 2.4" 320x240 ST7
 | DC | 4 |
 | RST | 5 |
 | Backlight | always on (R2 from 3.3 V) |
+| WS2812 ring DIN | 1 (ring power from 5 V and GND) |
+
+LED 0 (first after DIN, at the wire joint) is 6 o'clock; 12 o'clock is the pair 22/23, 3 = 34, 9 = 11.
+Change `LED_COUNT`, `QUARTER` and `MARKS` in `main/led_ring.c` for another ring. The ring lights white
+for 1.5 s at power-on to show any dead LED.
 
 The panel needs colour inversion (INVON) even though it is sold as TN.
 

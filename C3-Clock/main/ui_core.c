@@ -152,7 +152,7 @@ void ui_go(const screen_t *s, lv_screen_load_anim_t anim) {
 
 void ui_back(void) {
     if (s_cur == &SCR_HOME) return;
-    if (s_cur == &SCR_APPS) ui_go(&SCR_HOME, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
+    if (s_cur == &SCR_APPS || s_cur == &SCR_PRINTER) ui_go(&SCR_HOME, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
     else ui_go(&SCR_APPS, LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
 }
 
@@ -250,7 +250,7 @@ void ui_init(esp_lcd_panel_handle_t panel) {
     lv_tick_set_cb(tick_cb);
     s_disp = lv_display_create(SCR_W, SCR_H);
     lv_display_set_color_format(s_disp, LV_COLOR_FORMAT_RGB565);
-    size_t sz = SCR_W * 30 * 2;
+    size_t sz = SCR_W * 20 * 2;   // 2 x 12.8 KB: leaves RAM for the two TLS links (printer + server)
     void *b1 = heap_caps_malloc(sz, MALLOC_CAP_DMA), *b2 = heap_caps_malloc(sz, MALLOC_CAP_DMA);
     ESP_LOGI(TAG, "draw buffers %p %p", b1, b2);
     lv_display_set_buffers(s_disp, b1, b2, sz, LV_DISPLAY_RENDER_MODE_PARTIAL);

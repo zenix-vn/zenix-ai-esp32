@@ -14,6 +14,7 @@ void state_unlock(void) { xSemaphoreGive(s_mtx); }
 
 static void net_boot_task(void *arg) {
     net_start();
+    p3d_start();   // needs lwIP / Wi-Fi up
     vTaskDelete(NULL);
 }
 
@@ -25,7 +26,9 @@ void app_main(void) {
         nvs_flash_init();
     }
     esp_lcd_panel_handle_t panel = lcd_start();
+    p3d_init();       // the first frame already asks for printer state
     ui_init(panel);   // allocate LVGL draw buffers before Wi-Fi takes the RAM
+    led_ring_start();
     xTaskCreate(net_boot_task, "net_boot", 4096, NULL, 5, NULL);
     ui_run();
 }
